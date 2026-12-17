@@ -1,0 +1,53 @@
+/* ========================================
+   GLOBAL FLUID TYPOGRAPHY
+   Fixes "text looks too small on large screens"
+
+   HOW IT WORKS:
+   Your site's CSS uses `rem` units almost everywhere (font sizes,
+   many paddings/margins). `rem` = a multiple of the root <html>
+   font-size, which browsers default to 16px regardless of screen
+   size. So on a 1920px, 2560px, or 4K monitor, 1rem is still just
+   16px — everything reads small relative to the screen.
+
+   This file raises the root font-size as the viewport grows, so
+   every `rem` value across your entire app scales up automatically.
+   No changes needed in any other component or CSS file.
+
+   WHERE TO IMPORT:
+   Import this ONCE, at the top level of your app — e.g. in
+   src/App.jsx or src/index.js:
+
+       import './styles/responsive-typography.css';
+
+   Do NOT import it into every page/component — since it targets
+   <html>, importing it once makes it apply everywhere. Importing
+   it multiple times just duplicates the same rule (harmless, but
+   pointless).
+   ======================================== */
+
+html {
+  /* Below 1600px: unchanged, matches your current design */
+  font-size: 16px;
+}
+
+@media (min-width: 1600px) {
+  html {
+    /* Smoothly grows from 16px to a 24px ceiling as the viewport
+       widens from 1600px up to ~2560px (4K/ultrawide), then holds. */
+    font-size: clamp(16px, 0.75vw + 6px, 24px);
+  }
+}
+
+/* Optional: on very large / ultrawide monitors (3440px+, 4K TVs),
+   let the main content containers breathe a bit wider too, so text
+   doesn't scale up while staying squeezed into a narrow column.
+   Remove this block if you want your layout width to stay fixed. */
+@media (min-width: 2560px) {
+  .wrapper2 {
+    max-width: 1700px !important;
+  }
+
+  .container {
+    max-width: 1400px !important;
+  }
+}

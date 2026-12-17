@@ -1,0 +1,397 @@
+/* CSS Variables */
+:root {
+    --accent-green: #66BB6A;
+    --primary-green: #4CAF50;
+}
+
+/* Navigation Main Container */
+.navbar-main-sec {
+    position: absolute;
+    top: 0;
+    left: 0;
+    right: 0;
+    background: transparent;
+    z-index: 1000;
+    margin: 0;
+    padding: 0;
+    width: 100%;
+}
+
+/* Navbar */
+.navbar-main-sec .navbar {
+    padding: 12px 0 !important;
+    background: transparent !important;
+    display: flex;
+    /* flex-wrap: wrap; */
+    align-items: center;
+    justify-content: space-between;
+    width: 100%;
+}
+
+/* Navbar Brand / Logo */
+.navbar-main-sec .navbar-brand {
+    padding: 0;
+    margin: 0;
+    line-height: 1;
+    flex-shrink: 0;
+    padding-right: 7vw;
+}
+
+.navbar-main-sec .navbar-brand img {
+    max-height: 55px;
+    width: auto;
+    object-fit: contain;
+    filter: brightness(1.1) drop-shadow(1px 1px 3px rgba(0, 0, 0, 0.4));
+}
+
+/* Larger desktops */
+@media (min-width: 1400px) {
+    .navbar-main-sec .navbar-brand img {
+        max-height: 65px;
+    }
+}
+
+/* Smaller desktops */
+@media (min-width: 992px) and (max-width: 1199px) {
+    .navbar-main-sec .navbar-brand img {
+        max-height: 50px;
+    }
+}
+
+/* Navbar Toggler (hamburger) */
+.navbar-main-sec .navbar-toggler {
+    border: 2px solid rgba(255, 255, 255, 0.7) !important;
+    border-radius: 8px !important;
+    padding: 8px 10px !important;
+    background: rgba(0, 0, 0, 0.2) !important;
+    backdrop-filter: blur(10px) !important;
+    cursor: pointer;
+    flex-shrink: 0;
+    margin-left: auto;
+}
+
+.navbar-main-sec .navbar-toggler:focus {
+    outline: none;
+    box-shadow: 0 0 0 0.2rem rgba(255, 255, 255, 0.25) !important;
+}
+
+.navbar-toggler-icon {
+    background-image: none !important;
+    width: 22px !important;
+    height: 2px !important;
+    background-color: rgba(255, 255, 255, 0.9) !important;
+    display: block !important;
+    margin: 4px 0 !important;
+    transition: all 0.3s ease !important;
+    border-radius: 2px !important;
+}
+
+.navbar-toggler.collapsed .navbar-toggler-icon:nth-child(2) {
+    opacity: 1 !important;
+}
+
+.navbar-toggler:not(.collapsed) .navbar-toggler-icon:first-child {
+    transform: rotate(45deg) translate(5px, 6px) !important;
+}
+
+.navbar-toggler:not(.collapsed) .navbar-toggler-icon:nth-child(2) {
+    opacity: 0 !important;
+}
+
+.navbar-toggler:not(.collapsed) .navbar-toggler-icon:last-child {
+    transform: rotate(-45deg) translate(5px, -6px) !important;
+}
+
+/* Navbar Collapse (menu container) */
+.navbar-main-sec .navbar-collapse {
+    flex-grow: 1;
+    align-items: center;
+    justify-content: flex-end;
+}
+
+/* Hide collapsed menu by default (mobile) */
+.navbar-collapse.collapse:not(.show) {
+    display: none;
+}
+
+/* Navbar Nav (main menu list) */
+.navbar-main-sec .navbar-nav {
+    display: flex;
+    flex-direction: row;
+    align-items: center;
+    margin: 0;
+    padding: 0;
+}
+
+.navbar-main-sec .navbar-nav.mr-auto {
+    margin-right: auto !important;
+}
+
+/* Nav Links */
+.navbar-main-sec .nav-link {
+    color: rgba(255, 255, 255, 0.95) !important;
+    font-weight: 500;
+    font-size: 1rem;
+    padding: 12px 18px !important;
+    text-shadow: 1px 1px 3px rgba(0, 0, 0, 0.5);
+    transition: all 0.3s ease;
+    background: transparent !important;
+    border: none !important;
+    box-shadow: none !important;
+    white-space: nowrap;
+}
+
+.navbar-main-sec .nav-link:hover,
+.navbar-main-sec .nav-link:focus,
+.navbar-main-sec .nav-link:active {
+    background: transparent !important;
+    color: #fff !important;
+}
+
+/* Dropdown toggle arrow */
+.navbar-main-sec .nav-link.dropdown-toggle::after {
+    border-top-color: rgba(255, 255, 255, 0.95) !important;
+    vertical-align: middle;
+    margin-left: 6px;
+}
+
+/* Dropdown Menu (desktop) */
+.navbar-main-sec .dropdown-menu {
+    background: rgba(26, 26, 26, 0.98);
+    backdrop-filter: blur(15px);
+    border: none;
+    border-radius: 8px;
+    box-shadow: 0 10px 30px rgba(0, 0, 0, 0.3);
+    margin-top: 10px;
+    padding: 8px 0;
+    min-width: 240px;
+}
+
+/* Dropdown Items */
+.navbar-main-sec .dropdown-item {
+    color: rgba(255, 255, 255, 0.9) !important;
+    padding: 10px 20px;
+    transition: all 0.3s ease;
+    font-size: 0.95rem;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+}
+
+.navbar-main-sec .dropdown-item:hover {
+    background: rgba(255, 255, 255, 0.1) !important;
+    color: #fff !important;
+}
+
+.navbar-main-sec .dropdown-item i {
+    width: 18px;
+    text-align: center;
+}
+
+/* Badge */
+.navbar-main-sec .badge-success {
+    font-size: 0.7rem;
+    padding: 3px 8px;
+    background: var(--primary-green);
+    border-radius: 12px;
+    margin-left: auto;
+    color: #fff;
+    font-weight: 500;
+}
+
+/* Dropdown Divider */
+.navbar-main-sec .dropdown-divider {
+    border-color: rgba(255, 255, 255, 0.15);
+    margin: 6px 0;
+}
+
+/* Explore Button */
+.explore-btn {
+    background: linear-gradient(135deg, var(--accent-green), var(--primary-green)) !important;
+    color: #FFFFFF !important;
+    border: none !important;
+    padding: 10px 18px !important;
+    font-size: 0.9rem !important;
+    font-weight: 700 !important;
+    border-radius: 30px !important;
+    cursor: pointer !important;
+    transition: all 0.3s ease !important;
+    text-transform: uppercase !important;
+    letter-spacing: 1px !important;
+    box-shadow: 0 4px 15px rgba(0, 0, 0, 0.2) !important;
+    display: flex !important;
+    align-items: center !important;
+    gap: 8px !important;
+    text-decoration: none !important;
+    white-space: nowrap;
+}
+
+.explore-btn:hover {
+    transform: translateY(-2px) !important;
+    box-shadow: 0 8px 25px rgba(76, 175, 80, 0.4) !important;
+    background: linear-gradient(135deg, var(--primary-green), var(--accent-green)) !important;
+    color: #FFFFFF !important;
+    text-decoration: none !important;
+}
+
+.explore-btn:active {
+    transform: translateY(0) !important;
+}
+
+.explore-btn i {
+    font-size: 1.1rem !important;
+}
+
+/* Container for the button inside navbar-nav */
+.navbar-main-sec .navbar-nav.ml-auto {
+    margin-left: 20px !important;
+    display: flex;
+    align-items: center;
+}
+
+/* Desktop layout: force menu to be visible and flex */
+@media (min-width: 992px) {
+    .navbar-main-sec .navbar-collapse {
+        display: flex !important;
+        flex-basis: auto;
+    }
+
+    .navbar-main-sec .navbar-nav.mr-auto {
+        /* padding-right: 4vw; */
+        margin-right: 30px !important;
+    }
+
+    /* Override any hiding from collapse class */
+    .navbar-main-sec .navbar-collapse.collapse {
+        display: flex !important;
+    }
+}
+
+/* =============================================
+   MOBILE & TABLET — FIXED HEIGHT ISSUE HERE
+   ============================================= */
+@media (max-width: 991px) {
+    /* Keep the same padding as desktop so navbar height stays consistent */
+    .navbar-main-sec .navbar {
+        padding: 12px 0 !important;
+    }
+
+    /* Keep logo at a comfortable size — NOT shrunk */
+    .navbar-main-sec .navbar-brand img {
+        max-height: 45px;
+    }
+
+    /* Collapse becomes a dropdown panel */
+    .navbar-main-sec .navbar-collapse {
+        position: absolute;
+        top: 100%;
+        left: 0;
+        right: 0;
+        background: rgba(20, 20, 20, 0.98) !important;
+        backdrop-filter: blur(15px) !important;
+        border-radius: 0 0 16px 16px !important;
+        padding: 20px !important;
+        box-shadow: 0 20px 30px rgba(0, 0, 0, 0.4) !important;
+        margin-top: 10px !important;
+        max-height: 80vh;
+        overflow-y: auto;
+    }
+
+    /* When collapsed (closed), keep hidden */
+    .navbar-main-sec .navbar-collapse.collapse:not(.show) {
+        display: none !important;
+    }
+
+    /* When open, display as block */
+    .navbar-main-sec .navbar-collapse.collapse.show {
+        display: block !important;
+    }
+
+    /* Stack nav items vertically */
+    .navbar-main-sec .navbar-nav {
+        flex-direction: column;
+        width: 100%;
+    }
+
+    .navbar-main-sec .nav-item {
+        width: 100%;
+    }
+
+    .navbar-main-sec .nav-link {
+        padding: 14px 20px !important;
+        border-bottom: 1px solid rgba(255, 255, 255, 0.1) !important;
+        width: 100%;
+        white-space: normal;
+    }
+
+    .navbar-main-sec .nav-link.dropdown-toggle::after {
+        float: right;
+        margin-top: 8px;
+    }
+
+    /* Dropdown menu inside mobile */
+    .navbar-main-sec .dropdown-menu {
+        background: rgba(40, 40, 40, 0.95) !important;
+        backdrop-filter: blur(10px);
+        border: none !important;
+        box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.05) !important;
+        margin: 0 !important;
+        padding: 10px 0 !important;
+        border-radius: 8px !important;
+        width: 100%;
+    }
+
+    .navbar-main-sec .dropdown-item {
+        padding: 12px 20px !important;
+        color: rgba(255, 255, 255, 0.9) !important;
+        border-bottom: 1px solid rgba(255, 255, 255, 0.05);
+    }
+
+    .navbar-main-sec .dropdown-item:last-child {
+        border-bottom: none;
+    }
+
+    .navbar-main-sec .dropdown-item:hover {
+        background: rgba(255, 255, 255, 0.1) !important;
+    }
+
+    /* Explore button full width on mobile */
+    .navbar-main-sec .navbar-nav.ml-auto {
+        margin-left: 0 !important;
+        margin-top: 20px;
+        width: 100%;
+    }
+
+    .navbar-main-sec .explore-btn {
+        justify-content: center;
+        width: 100%;
+        padding: 14px 20px !important;
+        font-size: 1rem !important;
+    }
+}
+
+/* Extra small devices — keep height, just fine-tune logo slightly */
+@media (max-width: 576px) {
+    .navbar-main-sec .navbar-brand img {
+        max-height: 40px;
+    }
+
+    /* Keep same padding as desktop — this was the main culprit */
+    .navbar-main-sec .navbar {
+        padding: 10px 0 !important;
+    }
+
+    .navbar-main-sec .navbar-toggler {
+        padding: 8px 10px !important;
+    }
+
+    .navbar-toggler-icon {
+        width: 22px !important;
+        margin: 4px 0 !important;
+    }
+
+    .navbar-main-sec .navbar-collapse {
+        margin-top: 8px !important;
+        padding: 15px !important;
+    }
+}
