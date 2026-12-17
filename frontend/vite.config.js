@@ -1,5 +1,6 @@
 import { defineConfig } from 'vite'
 import react from '@vitejs/plugin-react'
+import process from 'node:process'
 
 // ONE config for local dev AND deployment.
 // `server.proxy` is only used by `npm run dev`; `npm run build` ignores it, so the
