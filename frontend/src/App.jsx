@@ -1,8 +1,8 @@
 import { BrowserRouter, Routes, Route } from "react-router-dom";
 
 import TitleManager from "./TitleManager";
-import AnalyticsTracker from "./components/AnalyticsTracker";
-import CookieBanner from "./components/ConsentBanner";        
+import AnalyticsTracker from "./components/VisitLogger";
+import CookieBanner from "./components/SiteNotice";        
 
 import Home from "./pages/Home";
 import PrivacyPolicy from "./pages/privacy";
@@ -21,7 +21,7 @@ import ProductDetail from "./components/product_detail";
 import BlogList from "./pages/blog_list";
 import BlogDetails from "./pages/blog_details";
 import Explore from "./pages/explore";
-import AnalyticsDashboard from "./pages/AnalyticsDashboard";
+import AnalyticsDashboard from "./pages/AdminDashboard";
 import ExploreComingSoon from "./pages/explore_coming_soon";
 import "./index.css";
 import "./styles/style_for_big_screens.css";
