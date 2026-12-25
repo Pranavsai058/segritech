@@ -1,5 +1,6 @@
-import hmac
 import json
+import logging
+from functools import wraps
 from django.http import JsonResponse
 from django.views.decorators.csrf import csrf_exempt
 from django.views.decorators.http import require_http_methods
@@ -9,11 +10,33 @@ from django.utils import timezone
 from datetime import timedelta
 from decouple import config
 
+logger = logging.getLogger(__name__)
+
 from .models import (
     PageView, ClickEvent, Session,
     GeoLocation, BotFlag, PageTiming, BrochureDownload, CrashLog,
 )
 from .utils import get_geo, parse_device, check_bot, flag_bot
+
+
+def load_object(request):
+    """JSON body that must be an object; anything else is treated as bad JSON."""
+    data = json.loads(request.body)
+    if not isinstance(data, dict):
+        raise ValueError('JSON body must be an object')
+    return data
+
+
+def reject_bad_input(view):
+    """Wrong field types from clients give a 400 instead of a 500."""
+    @wraps(view)
+    def wrapper(request, *args, **kwargs):
+        try:
+            return view(request, *args, **kwargs)
+        except (AttributeError, TypeError, ValueError, KeyError):
+            logger.warning('Bad input to %s', view.__name__, exc_info=True)
+            return JsonResponse({'error': 'Invalid data'}, status=400)
+    return wrapper
 
 
 # ──────────────────────────────────────────────────────────────────
@@ -32,8 +55,7 @@ def is_authorised(request):
         request.headers.get('X-Analytics-Token')
         or request.GET.get('token', '')
     )
-    expected = config('ANALYTICS_TOKEN', default='')
-    return bool(expected) and hmac.compare_digest(str(token), str(expected))
+    return token == config('ANALYTICS_TOKEN', default='segritech_analytics_2024')
 
 
 # ──────────────────────────────────────────────────────────────────
@@ -42,6 +64,7 @@ def is_authorised(request):
 
 @csrf_exempt
 @require_http_methods(["POST", "OPTIONS"])
+@reject_bad_input
 def track_view(request):
     """
     POST /analytics/track/view/
@@ -51,7 +74,7 @@ def track_view(request):
         return JsonResponse({}, status=200)
 
     try:
-        data = json.loads(request.body)
+        data = load_object(request)
     except (json.JSONDecodeError, ValueError):
         return JsonResponse({'error': 'Invalid JSON'}, status=400)
 
@@ -68,14 +91,14 @@ def track_view(request):
     # ── Device parsing ────────────────────────────────────────────
     device_info = parse_device(user_agent)
 
-    # ── Bot detection (before geo, so bots don't cost an external lookup) ──
+    # ── Geo lookup (uses cache) ───────────────────────────────────
+    geo = get_geo(ip)
+
+    # ── Bot detection ─────────────────────────────────────────────
     bot_result = check_bot(ip, user_agent)
     if bot_result:
         flag_bot(ip, *bot_result)
         # Still record the view but mark it — bots are real traffic data
-
-    # ── Geo lookup (uses cache) ───────────────────────────────────
-    geo = get_geo(ip)
 
     # ── Save page view ────────────────────────────────────────────
     PageView.objects.create(
@@ -124,13 +147,14 @@ def track_view(request):
 
 @csrf_exempt
 @require_http_methods(["POST", "OPTIONS"])
+@reject_bad_input
 def track_click(request):
     """POST /analytics/track/click/"""
     if request.method == "OPTIONS":
         return JsonResponse({}, status=200)
 
     try:
-        data = json.loads(request.body)
+        data = load_object(request)
     except (json.JSONDecodeError, ValueError):
         return JsonResponse({'error': 'Invalid JSON'}, status=400)
 
@@ -155,6 +179,7 @@ def track_click(request):
 
 @csrf_exempt
 @require_http_methods(["POST", "OPTIONS"])
+@reject_bad_input
 def track_timing(request):
     """
     POST /analytics/track/timing/
@@ -166,7 +191,7 @@ def track_timing(request):
         return JsonResponse({}, status=200)
 
     try:
-        data = json.loads(request.body)
+        data = load_object(request)
     except (json.JSONDecodeError, ValueError):
         return JsonResponse({'error': 'Invalid JSON'}, status=400)
 
@@ -211,6 +236,7 @@ def track_timing(request):
 
 @csrf_exempt
 @require_http_methods(["POST", "OPTIONS"])
+@reject_bad_input
 def track_download(request):
     """
     POST /analytics/track/download/
@@ -221,7 +247,7 @@ def track_download(request):
         return JsonResponse({}, status=200)
 
     try:
-        data = json.loads(request.body)
+        data = load_object(request)
     except (json.JSONDecodeError, ValueError):
         return JsonResponse({'error': 'Invalid JSON'}, status=400)
 
@@ -249,6 +275,7 @@ def track_download(request):
 
 @csrf_exempt
 @require_http_methods(["POST", "OPTIONS"])
+@reject_bad_input
 def track_decline(request):
     """
     POST /analytics/track/decline/
@@ -261,7 +288,7 @@ def track_decline(request):
         return JsonResponse({}, status=200)
 
     try:
-        data = json.loads(request.body)
+        data = load_object(request)
     except (json.JSONDecodeError, ValueError):
         return JsonResponse({'error': 'Invalid JSON'}, status=400)
 
@@ -598,6 +625,7 @@ def dashboard_data(request):
 
 @csrf_exempt
 @require_http_methods(["POST", "OPTIONS"])
+@reject_bad_input
 def track_session_end(request):
     """
     POST /analytics/track/session-end/
@@ -607,7 +635,7 @@ def track_session_end(request):
     if request.method == "OPTIONS":
         return JsonResponse({}, status=200)
     try:
-        data = json.loads(request.body)
+        data = load_object(request)
     except (json.JSONDecodeError, ValueError):
         return JsonResponse({'error': 'Invalid JSON'}, status=400)
 
@@ -627,46 +655,40 @@ BATCH_MODE_THRESHOLD = 230   # concurrent sessions
 
 @csrf_exempt
 @require_http_methods(["POST", "OPTIONS"])
+@reject_bad_input
 def block_ip(request):
     if request.method == "OPTIONS":
         return JsonResponse({}, status=200)
     if not is_authorised(request):
         return JsonResponse({"error": "Unauthorised"}, status=401)
     try:
-        data = json.loads(request.body)
+        data = load_object(request)
     except (json.JSONDecodeError, ValueError):
         return JsonResponse({"error": "Invalid JSON"}, status=400)
 
     ip = data.get("ip", "").strip()
     if not ip:
         return JsonResponse({"error": "ip required"}, status=400)
-
-    from .utils import is_safe_ip
-    if ip == get_client_ip(request) or is_safe_ip(ip):
-        return JsonResponse({"error": "You can't block your own IP, this server, or a private network address."}, status=400)
 
     flag, _ = BotFlag.objects.get_or_create(
         ip=ip,
         defaults={"reason": "scanner", "confidence": "high", "request_count": 1},
     )
     flag.is_blocked = True
-    flag.blocked_until = None      # manual block = until you unblock
-    flag.auto_blocked = False
-    flag.save(update_fields=["is_blocked", "blocked_until", "auto_blocked"])
-    from django.core.cache import cache
-    cache.delete("blocked_ips_v1")
+    flag.save(update_fields=["is_blocked"])
     return JsonResponse({"success": True, "ip": ip, "blocked": True})
 
 
 @csrf_exempt
 @require_http_methods(["POST", "OPTIONS"])
+@reject_bad_input
 def unblock_ip(request):
     if request.method == "OPTIONS":
         return JsonResponse({}, status=200)
     if not is_authorised(request):
         return JsonResponse({"error": "Unauthorised"}, status=401)
     try:
-        data = json.loads(request.body)
+        data = load_object(request)
     except (json.JSONDecodeError, ValueError):
         return JsonResponse({"error": "Invalid JSON"}, status=400)
 
@@ -674,14 +696,13 @@ def unblock_ip(request):
     if not ip:
         return JsonResponse({"error": "ip required"}, status=400)
 
-    updated = BotFlag.objects.filter(ip=ip).update(is_blocked=False, blocked_until=None, auto_blocked=False)
-    from django.core.cache import cache
-    cache.delete("blocked_ips_v1")
+    updated = BotFlag.objects.filter(ip=ip).update(is_blocked=False)
     return JsonResponse({"success": True, "ip": ip, "blocked": False, "updated": updated})
 
 
 @csrf_exempt
 @require_http_methods(["POST", "OPTIONS"])
+@reject_bad_input
 def track_batch(request):
     """
     POST /analytics/track/batch/
@@ -692,7 +713,7 @@ def track_batch(request):
     if request.method == "OPTIONS":
         return JsonResponse({}, status=200)
     try:
-        data = json.loads(request.body)
+        data = load_object(request)
     except (json.JSONDecodeError, ValueError):
         return JsonResponse({'error': 'Invalid JSON'}, status=400)
 
@@ -700,13 +721,6 @@ def track_batch(request):
     ip         = get_client_ip(request)
     user_agent = request.META.get('HTTP_USER_AGENT', '')
     device_info = parse_device(user_agent)
-
-    # Bot detection also applies in batch mode (previously skipped entirely)
-    n_views = sum(1 for e in events if isinstance(e, dict) and e.get('type') == 'view')
-    bot_result = check_bot(ip, user_agent, extra_views=n_views)
-    if bot_result:
-        flag_bot(ip, *bot_result)
-
     geo         = get_geo(ip)
 
     views_to_create   = []

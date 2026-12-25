@@ -2,44 +2,7 @@ from rest_framework import serializers
 from .models import ProductInquiry,ProductCategory,JobPosting
 from .models import Product, BlogPost, Testimonial, FAQ,  JobApplication
 from .models import Contact
-from django.db import models
-
-# ---------------------------------------------------------------------------
-# All uploaded files/images are returned as RELATIVE urls ("/media/..."), so they
-# resolve on whatever host/scheme the visitor is using (http, https, www, IP) and
-# never depend on proxy headers. nginx serves /media/ from the same origin.
-# ---------------------------------------------------------------------------
-class _RelativeUrlMixin:
-    def to_representation(self, value):
-        if not value:
-            return None
-        try:
-            return value.url
-        except ValueError:
-            return None
-
-
-class RelativeFileField(_RelativeUrlMixin, serializers.FileField):
-    pass
-
-
-class RelativeImageField(_RelativeUrlMixin, serializers.ImageField):
-    pass
-
-
-serializers.ModelSerializer.serializer_field_mapping[models.FileField] = RelativeFileField
-serializers.ModelSerializer.serializer_field_mapping[models.ImageField] = RelativeImageField
-
-
 class ContactSerializer(serializers.ModelSerializer):
-    # Blank / missing inquiry type falls back to 'general' instead of a 400
-    inquiry_type = serializers.ChoiceField(
-        choices=Contact.INQUIRY_CHOICES, required=False, allow_blank=True, default='general'
-    )
-
-    def validate_inquiry_type(self, value):
-        return value or 'general'
-
     class Meta:
         model = Contact
         fields = [
@@ -113,18 +76,22 @@ class ProductSerializer(serializers.ModelSerializer):
             'short_description', 'detailed_description',
             'main_image', 'gallery_images',
             'brochure',
-            'is_available',
-            'key_features',
-            'price_range',
+            'is_available'
         ]
     
     def get_main_image(self, obj):
         if obj.main_image:
+            request = self.context.get('request')
+            if request:
+                return request.build_absolute_uri(obj.main_image.url)
             return obj.main_image.url
         return None
 
     def get_brochure(self, obj):
         if obj.brochure:
+            request = self.context.get('request')
+            if request:
+                return request.build_absolute_uri(obj.brochure.url)
             return obj.brochure.url
         return None
 class ProductListSerializer(serializers.ModelSerializer):
@@ -191,7 +158,7 @@ class JobDetailSerializer(serializers.ModelSerializer):
             'company_logo',  # if you have this field
         ]
 
-from datetime import date
+from datetime import date, timedelta
 
 class JobApplicationSerializer(serializers.ModelSerializer):
 
@@ -219,23 +186,6 @@ class JobApplicationSerializer(serializers.ModelSerializer):
             'reference1_relation'
         ]
 
-    def to_internal_value(self, data):
-        # Frontend sends years as a free number (e.g. 3, 7, 2.5); model stores buckets.
-        data = data.copy() if hasattr(data, 'copy') else dict(data)
-        raw = data.get('years_experience')
-        if raw not in (None, ''):
-            raw = str(raw).strip()
-            if raw not in ('0', '1', '2', '3', '4', '5', '6-10', '10+'):
-                try:
-                    n = max(float(raw), 0)
-                    data['years_experience'] = (
-                        str(int(n)) if n <= 5 and n == int(n) else
-                        '5' if n <= 5 else '6-10' if n <= 10 else '10+'
-                    )
-                except ValueError:
-                    pass
-        return super().to_internal_value(data)
-
     def validate_resume(self, value):
         if value.size > 5 * 1024 * 1024:
             raise serializers.ValidationError("Resume file size should not exceed 5MB.")
@@ -251,11 +201,7 @@ class JobApplicationSerializer(serializers.ModelSerializer):
         if value < date.today():
             raise serializers.ValidationError("Start date cannot be in the past.")
 
-        today = date.today()
-        try:
-            max_future = today.replace(year=today.year + 2)
-        except ValueError:  # Feb 29
-            max_future = today.replace(year=today.year + 2, day=28)
+        max_future = date.today() + timedelta(days=730)
         if value > max_future:
             raise serializers.ValidationError("Start date cannot be more than 2 years in future.")
 

@@ -18,7 +18,7 @@ BASE_DIR = Path(__file__).resolve().parent.parent
 # --------------------------------------------------
 SECRET_KEY = config('SECRET_KEY')
 
-DEBUG = config('DEBUG', default=False, cast=bool)
+DEBUG = config('DEBUG', default=True, cast=bool)
 
 ALLOWED_HOSTS = config(
     'ALLOWED_HOSTS',
@@ -44,9 +44,12 @@ INSTALLED_APPS = [
 
     # Local
     'first',
-    'brochure',
     'analytics',      # Website monitoring & analytics
 ]
+
+# brochure app is optional: enabled only when its folder is present
+if (BASE_DIR / 'brochure').is_dir():
+    INSTALLED_APPS.insert(INSTALLED_APPS.index('analytics'), 'brochure')
 
 # --------------------------------------------------
 # MIDDLEWARE
@@ -54,13 +57,13 @@ INSTALLED_APPS = [
 MIDDLEWARE = [
     'corsheaders.middleware.CorsMiddleware',
     'django.middleware.security.SecurityMiddleware',
+    'whitenoise.middleware.WhiteNoiseMiddleware',   # serves /static/ when DEBUG=False
     'django.contrib.sessions.middleware.SessionMiddleware',
     'django.middleware.common.CommonMiddleware',
     'django.middleware.csrf.CsrfViewMiddleware',
     'django.contrib.auth.middleware.AuthenticationMiddleware',
     'django.contrib.messages.middleware.MessageMiddleware',
     'django.middleware.clickjacking.XFrameOptionsMiddleware',
-    'first.middleware.NoStaleApiCacheMiddleware',
     'analytics.middleware.BlockedIPMiddleware',
     'analytics.middleware.CrashMiddleware',
 ]
@@ -92,11 +95,7 @@ REST_FRAMEWORK = {
 # --------------------------------------------------
 # CORS (React support)
 # --------------------------------------------------
-CORS_ALLOWED_ORIGINS = config(
-    'CORS_ALLOWED_ORIGINS',
-    default='https://segritech.com,https://www.segritech.com,http://localhost:5173,http://127.0.0.1:5173',
-    cast=Csv(),
-)
+CORS_ALLOW_ALL_ORIGINS = True
 CORS_ALLOW_CREDENTIALS = True
 CORS_ALLOW_METHODS = [
     'DELETE',
@@ -145,13 +144,13 @@ TEMPLATES = [
         },
     },
 ]
-QWEN_API_KEY = config('QWEN_API_KEY', default='')
-QWEN_BASE_URL = config('QWEN_BASE_URL', default='https://dashscope-intl.aliyuncs.com/compatible-mode/v1')
+QWEN_API_KEY = config('QWEN_API_KEY')
+QWEN_BASE_URL = config('QWEN_BASE_URL')
 
 # --------------------------------------------------
 # ANALYTICS DASHBOARD
 # --------------------------------------------------
-ANALYTICS_TOKEN = config('ANALYTICS_TOKEN', default='')
+ANALYTICS_TOKEN = config('ANALYTICS_TOKEN', default='segritech_analytics_2024')
 # --------------------------------------------------
 # DATABASE (PostgreSQL)
 # --------------------------------------------------
@@ -160,7 +159,7 @@ DATABASES = {
         'ENGINE': 'django.db.backends.postgresql',
         'NAME': config('DB_NAME', default='segritech'),
         'USER': config('DB_USER', default='segritech_user'),
-        'PASSWORD': config('DB_PASSWORD', default=''),
+        'PASSWORD': config('DB_PASSWORD', default='segritech123'),
         'HOST': config('DB_HOST', default='localhost'),
         'PORT': config('DB_PORT', default='5432'),
     }
@@ -188,22 +187,23 @@ USE_TZ = True
 # STATIC & MEDIA FILES
 # --------------------------------------------------
 STATIC_URL = '/static/'
-# nginx serves /static/ straight from this folder (run: python manage.py collectstatic)
-STATIC_ROOT = config('STATIC_ROOT', default=str(BASE_DIR / 'staticfiles'))
+STATIC_ROOT = BASE_DIR / 'staticfiles'
 
-if DEBUG:
-    import mimetypes
-    mimetypes.add_type("model/gltf-binary", ".glb", True)
-    mimetypes.add_type("model/gltf+json", ".gltf", True)
-    mimetypes.add_type("application/octet-stream", ".bin", True)
-    mimetypes.add_type("image/png", ".png", True)
-    mimetypes.add_type("image/jpeg", ".jpg", True)
-    mimetypes.add_type("image/jpeg", ".jpeg", True)
+import mimetypes
+mimetypes.add_type("model/gltf-binary", ".glb", True)
+mimetypes.add_type("model/gltf+json", ".gltf", True)
+mimetypes.add_type("application/octet-stream", ".bin", True)
+mimetypes.add_type("image/png", ".png", True)
+mimetypes.add_type("image/jpeg", ".jpg", True)
+mimetypes.add_type("image/jpeg", ".jpeg", True)
 
-STATICFILES_DIRS = [d for d in (BASE_DIR / 'static', BASE_DIR / 'assets') if d.exists()]
+STATICFILES_DIRS = [
+    BASE_DIR / 'static',
+    BASE_DIR / 'assets',
+]
 
 MEDIA_URL = '/media/'
-MEDIA_ROOT = config('MEDIA_ROOT', default=str(BASE_DIR / 'media'))
+MEDIA_ROOT = BASE_DIR / 'media'
 
 # --------------------------------------------------
 # DEFAULT PK
@@ -225,7 +225,7 @@ EMAIL_HOST_USER = config(
 )
 EMAIL_HOST_PASSWORD = config(
     'EMAIL_HOST_PASSWORD',
-    default=''
+    default='dblp oddi zwjo xpox'
 )
 
 DEFAULT_FROM_EMAIL = config(
@@ -249,22 +249,14 @@ ssl_context.verify_mode = ssl.CERT_NONE
 # --------------------------------------------------
 # SECURITY (safe for dev + prod ready)
 # --------------------------------------------------
-# Admin login/forms POST from whatever address you open /admin/ on, so every
-# one of them (http AND https, domain, www, raw IP) must be listed here.
-_default_csrf = []
-for _h in ALLOWED_HOSTS:
-    if _h and _h != '*':
-        _default_csrf += [f'https://{_h}', f'http://{_h}']
-CSRF_TRUSTED_ORIGINS = config('CSRF_TRUSTED_ORIGINS', default=','.join(_default_csrf), cast=Csv())
+CSRF_TRUSTED_ORIGINS = [
+    'https://segritech.com',
+    'https://www.segritech.com',
+]
 
-# nginx forwards the real scheme/host, so Django builds correct admin redirects & CSRF checks
 SECURE_PROXY_SSL_HEADER = ('HTTP_X_FORWARDED_PROTO', 'https')
-USE_X_FORWARDED_HOST = False
 
-# Secure cookies only work over HTTPS. Set both to True in .env once SSL is live;
-# while the site is still on plain http they MUST be False or admin login fails with
-# "CSRF verification failed" / bounces back to the login page.
-CSRF_COOKIE_SECURE = config('CSRF_COOKIE_SECURE', default=False, cast=bool)
-SESSION_COOKIE_SECURE = config('SESSION_COOKIE_SECURE', default=False, cast=bool)
-CSRF_COOKIE_SAMESITE = 'Lax'
-SESSION_COOKIE_SAMESITE = 'Lax'
+# Secure cookies are only sent over HTTPS. Set these to False in .env if the
+# site/admin is opened over plain http, otherwise admin login fails.
+CSRF_COOKIE_SECURE = config('CSRF_COOKIE_SECURE', default=not DEBUG, cast=bool)
+SESSION_COOKIE_SECURE = config('SESSION_COOKIE_SECURE', default=not DEBUG, cast=bool)

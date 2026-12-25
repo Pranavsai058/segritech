@@ -1,0 +1,4 @@
+# Only for first/ml_models (not imported by the website yet)
+ultralytics
+opencv-python-headless
+numpy
