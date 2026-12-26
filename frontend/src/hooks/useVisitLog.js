@@ -186,29 +186,40 @@ function initSessionBeacon() {
 }
 
 // ── Page-view hook ────────────────────────────────────────────────────────────
-export function useAnalytics() {
-  const location = useLocation();
-  useEffect(() => {
-    if (location.pathname.startsWith('/analytics')) return;
+function trackPage(pathname) {
+    if (pathname.startsWith('/analytics')) return;
     if (!hasAccepted()) return;
     const now = Date.now();
-    if (_lastTracked.path === location.pathname && now - _lastTracked.time < 2000) return;
+    if (_lastTracked.path === pathname && now - _lastTracked.time < 2000) return;
     if (_lastPageUrl) sendTiming(_lastPageUrl, _lastPageName, _pageEntryTime, _pageLoadMs);
     const navStart  = performance.now();
     _pageLoadMs     = null;
     _totalHiddenMs  = 0;
     _hiddenAt       = document.hidden ? Date.now() : null;
     measureRenderTime(navStart);
-    _lastTracked   = { path: location.pathname, time: now };
+    _lastTracked   = { path: pathname, time: now };
     _pageEntryTime = now;
-    _lastPageUrl   = location.pathname;
-    _lastPageName  = getPageName(location.pathname);
+    _lastPageUrl   = pathname;
+    _lastPageName  = getPageName(pathname);
     sendEvent('view', {
-      page_url:  location.pathname,
+      page_url:  pathname,
       page_name: _lastPageName,
       referrer:  document.referrer || '',
     });
+}
+
+export function useAnalytics() {
+  const location = useLocation();
+  useEffect(() => {
+    trackPage(location.pathname);
   }, [location.pathname]);
+
+  // Visitor just clicked "Accept" — the route effect above already bailed, so track this page now
+  useEffect(() => {
+    const onGranted = () => trackPage(window.location.pathname);
+    window.addEventListener('seg-consent-granted', onGranted);
+    return () => window.removeEventListener('seg-consent-granted', onGranted);
+  }, []);
 }
 
 // ── Click tracker ─────────────────────────────────────────────────────────────

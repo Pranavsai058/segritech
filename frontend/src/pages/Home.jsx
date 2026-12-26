@@ -18,14 +18,21 @@ let aosInitialized = false;
 
 // Custom hook to detect WebGL support
 const useWebGLSupport = () => {
-    const [supported] = useState(() => {
+    const [supported, setSupported] = useState(null);
+
+    useEffect(() => {
+        let isMounted = true;
         try {
             const canvas = document.createElement('canvas');
-            return !!(canvas.getContext('webgl') || canvas.getContext('experimental-webgl'));
-        } catch {
-            return false;
+            const gl = canvas.getContext('webgl') || canvas.getContext('experimental-webgl');
+            if (isMounted) {
+                setSupported(!!gl);
+            }
+        } catch (e) {
+            if (isMounted) setSupported(false);
         }
-    });
+        return () => { isMounted = false; };
+    }, []);
 
     return supported;
 };
@@ -198,6 +205,7 @@ const Home = () => {
     // Fetch featured blogs with abort controller
     useEffect(() => {
         abortControllerRef.current = new AbortController();
+        const isMounted = true;
 
         const fetchFeaturedBlogs = async () => {
             try {
@@ -206,7 +214,7 @@ const Home = () => {
                 });
                 if (!response.ok) {
                     console.warn('Featured blogs API not available yet');
-                    if (isMountedRef.current) setFeaturedBlogs([]);
+                    if (isMounted) setFeaturedBlogs([]);
                     return;
                 }
                 const data = await response.json();
@@ -769,7 +777,7 @@ const Home = () => {
                             data-aos="zoom-in"
                             data-aos-delay="400"
                         >
-                            {modelSectionVisible ? (
+                            {modelSectionVisible && webglSupported !== null ? (
                                 webglSupported ? (
                                     <ModelErrorBoundary>
                                         <Suspense

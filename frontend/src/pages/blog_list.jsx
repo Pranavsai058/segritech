@@ -69,10 +69,10 @@ const BlogList = () => {
         }
         
         if (imagePath.startsWith('/media/')) {
-            return `http://127.0.0.1:8000${imagePath}`;
+            return `${imagePath}`;
         }
         
-        return `http://127.0.0.1:8000/${imagePath}`;
+        return `/${imagePath}`;
     };
 
     // Format date

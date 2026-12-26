@@ -1,3 +1,4 @@
+import hmac
 import json
 import logging
 from functools import wraps
@@ -55,7 +56,8 @@ def is_authorised(request):
         request.headers.get('X-Analytics-Token')
         or request.GET.get('token', '')
     )
-    return token == config('ANALYTICS_TOKEN', default='segritech_analytics_2024')
+    expected = config('ANALYTICS_TOKEN', default='')
+    return bool(expected) and hmac.compare_digest(str(token), str(expected))
 
 
 # ──────────────────────────────────────────────────────────────────
@@ -91,14 +93,14 @@ def track_view(request):
     # ── Device parsing ────────────────────────────────────────────
     device_info = parse_device(user_agent)
 
-    # ── Geo lookup (uses cache) ───────────────────────────────────
-    geo = get_geo(ip)
-
-    # ── Bot detection ─────────────────────────────────────────────
+    # ── Bot detection (before geo, so bots don't cost an external lookup) ──
     bot_result = check_bot(ip, user_agent)
     if bot_result:
         flag_bot(ip, *bot_result)
         # Still record the view but mark it — bots are real traffic data
+
+    # ── Geo lookup (uses cache) ───────────────────────────────────
+    geo = get_geo(ip)
 
     # ── Save page view ────────────────────────────────────────────
     PageView.objects.create(
@@ -670,12 +672,20 @@ def block_ip(request):
     if not ip:
         return JsonResponse({"error": "ip required"}, status=400)
 
+    from .utils import is_safe_ip
+    if ip == get_client_ip(request) or is_safe_ip(ip):
+        return JsonResponse({"error": "You can't block your own IP, this server, or a private network address."}, status=400)
+
     flag, _ = BotFlag.objects.get_or_create(
         ip=ip,
         defaults={"reason": "scanner", "confidence": "high", "request_count": 1},
     )
     flag.is_blocked = True
-    flag.save(update_fields=["is_blocked"])
+    flag.blocked_until = None      # manual block = until you unblock
+    flag.auto_blocked = False
+    flag.save(update_fields=["is_blocked", "blocked_until", "auto_blocked"])
+    from django.core.cache import cache
+    cache.delete("blocked_ips_v1")
     return JsonResponse({"success": True, "ip": ip, "blocked": True})
 
 
@@ -696,7 +706,9 @@ def unblock_ip(request):
     if not ip:
         return JsonResponse({"error": "ip required"}, status=400)
 
-    updated = BotFlag.objects.filter(ip=ip).update(is_blocked=False)
+    updated = BotFlag.objects.filter(ip=ip).update(is_blocked=False, blocked_until=None, auto_blocked=False)
+    from django.core.cache import cache
+    cache.delete("blocked_ips_v1")
     return JsonResponse({"success": True, "ip": ip, "blocked": False, "updated": updated})
 
 
@@ -721,6 +733,13 @@ def track_batch(request):
     ip         = get_client_ip(request)
     user_agent = request.META.get('HTTP_USER_AGENT', '')
     device_info = parse_device(user_agent)
+
+    # Bot detection also applies in batch mode (previously skipped entirely)
+    n_views = sum(1 for e in events if isinstance(e, dict) and e.get('type') == 'view')
+    bot_result = check_bot(ip, user_agent, extra_views=n_views)
+    if bot_result:
+        flag_bot(ip, *bot_result)
+
     geo         = get_geo(ip)
 
     views_to_create   = []

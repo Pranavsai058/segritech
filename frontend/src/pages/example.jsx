@@ -284,8 +284,8 @@ const Home = () => {
     const getImageUrl = (imagePath) => {
         if (!imagePath) return null;
         if (imagePath.startsWith('http')) return imagePath;
-        if (imagePath.startsWith('/media/')) return `http://127.0.0.1:8000${imagePath}`;
-        return `http://127.0.0.1:8000/${imagePath}`;
+        if (imagePath.startsWith('/media/')) return imagePath;
+        return `/${imagePath}`;
     };
     
     const formatDate = (dateString) => {

@@ -27,9 +27,19 @@ class BlockedIPMiddleware:
         return xff.split(',')[0].strip() if xff else request.META.get('REMOTE_ADDR', '')
 
     def _is_blocked(self, ip):
+        """Blocked-IP set is cached for 30s so we don't hit the DB on every request."""
         try:
-            from .models import BotFlag
-            return BotFlag.objects.filter(ip=ip, is_blocked=True).exists()
+            from django.core.cache import cache
+            blocked = cache.get('blocked_ips_v1')
+            if blocked is None:
+                from .models import BotFlag
+                now = timezone.now()
+                # lift automatic temporary blocks that have expired
+                BotFlag.objects.filter(is_blocked=True, blocked_until__lte=now).update(
+                    is_blocked=False, blocked_until=None, auto_blocked=False)
+                blocked = set(BotFlag.objects.filter(is_blocked=True).values_list('ip', flat=True))
+                cache.set('blocked_ips_v1', blocked, 30)
+            return ip in blocked
         except Exception:
             return False
 
@@ -51,7 +61,7 @@ class CrashMiddleware:
 
         status = getattr(response, 'status_code', 500)
         error_type, error_message = getattr(request, '_crash', (error_type, error_message))
-        if status >= 400 and status not in (401, 403):
+        if status >= 500:
             if not self._is_static_url(request.path):
                 self._log_crash(request, status, error_type, error_message)
 

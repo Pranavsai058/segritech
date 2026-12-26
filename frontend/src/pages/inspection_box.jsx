@@ -274,7 +274,7 @@ const ContactForm = () => {
         setForm({ name: "", email: "", phone: "", company: "", message: "" });
       } else {
         const data = await res.json().catch(() => ({}));
-        setAlert(data.error || "Something went wrong. Please try again.");
+        setAlert(data.error || data.message || "Something went wrong. Please try again.");
       }
     } catch {
       setAlert("Network error. Please check your connection.");

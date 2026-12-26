@@ -1,4 +1,4 @@
-import { useState, useEffect, useRef } from "react";
+import { useState, useEffect } from "react";
 import '../styles/style.css';
 import '../styles/custom-style.css';
 import "../styles/contact.css";
@@ -164,7 +164,11 @@ const ContactForm = () => {
         setForm({ name: "", email: "", phone: "", company: "", inquiry_type: "", subject: "", message: "" });
       } else {
         const data = await res.json().catch(() => ({}));
-        setAlert({ type: "error", message: data.error || "Please fill Inquiry Type." });
+        const firstFieldError = Object.values(data).find((v) => Array.isArray(v) && v.length)?.[0];
+        setAlert({
+          type: "error",
+          message: data.error || data.message || firstFieldError || "Something went wrong. Please try again.",
+        });
       }
     } catch {
       setAlert({ type: "error", message: "Network error. Please check your connection and retry." });

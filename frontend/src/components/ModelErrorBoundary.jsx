@@ -60,7 +60,7 @@ class ModelErrorBoundary extends React.Component {
                         </p>
                         
                         {/* Show error details in development mode */}
-                        {process.env.NODE_ENV === 'development' && this.state.error && (
+                        {import.meta.env.DEV && this.state.error && (
                             <details className="error-details">
                                 <summary>Error Details (Development Only)</summary>
                                 <pre className="error-stack">

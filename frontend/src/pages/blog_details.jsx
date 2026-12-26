@@ -16,6 +16,8 @@ const BlogDetail = () => {
     // Fetch blog post details
     useEffect(() => {
         const fetchBlogPost = async () => {
+            setIsLoading(true);
+            setError(null);
             try {
                 const response = await fetch(`/api/insights/${slug}/`);
                 
@@ -91,10 +93,10 @@ const BlogDetail = () => {
         }
         
         if (imagePath.startsWith('/media/')) {
-            return `http://127.0.0.1:8000${imagePath}`;
+            return `${imagePath}`;
         }
         
-        return `http://127.0.0.1:8000/${imagePath}`;
+        return `/${imagePath}`;
     };
 
     // Process content: handles both plain text (from Django textarea) and HTML

@@ -1,4 +1,4 @@
-import { BrowserRouter, Routes, Route } from "react-router-dom";
+import { BrowserRouter, Routes, Route, Navigate } from "react-router-dom";
 
 import TitleManager from "./TitleManager";
 import AnalyticsTracker from "./components/VisitLogger";
@@ -55,6 +55,9 @@ function App() {
 
         {/* Analytics dashboard — no banner, no nav */}
         <Route path="/analytics" element={<AnalyticsDashboard />} />
+
+        {/* Unknown URL → home instead of a blank page */}
+        <Route path="*" element={<Navigate to="/" replace />} />
       </Routes>
     </BrowserRouter>
   );

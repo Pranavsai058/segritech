@@ -19,7 +19,7 @@ from .serializers import (
 )
 from .models import Contact
 from django.shortcuts import get_object_or_404
-from django.db.models import Q, Count
+from django.db.models import Q, Count, F
 from django.core.paginator import Paginator
 from django.core.mail import send_mail, EmailMessage
 from django.conf import settings
@@ -156,7 +156,34 @@ def contact(request):
 
 @api_view(["GET"])
 def team(request):
-    return Response({"page": "team", "status": "ok"})
+    """Team members managed in Django admin (Team members)."""
+    from .models import TeamMember
+    members = TeamMember.objects.filter(is_active=True).order_by("display_order", "id")
+    return Response([
+        {
+            "id": m.id,
+            "name": m.name,
+            "role": m.role,
+            "image": m.image.url if m.image else None,
+        }
+        for m in members
+    ])
+
+
+@api_view(["GET"])
+def testimonials_list(request):
+    """Active testimonials managed in Django admin, shaped for the home page cards."""
+    from .models import Testimonial
+    items = Testimonial.objects.filter(is_active=True).order_by("display_order", "-created_at")
+    return Response([
+        {
+            "id": t.id,
+            "name": t.name,
+            "title": ", ".join(x for x in (t.get_role_display(), t.company_or_location) if x),
+            "quote": t.quote,
+        }
+        for t in items
+    ])
 
 
 @api_view(["GET"])
@@ -184,7 +211,7 @@ def products(request):
             "name":              c.name,
             "slug":              c.slug,
             "short_description": c.short_description,
-            "image":             request.build_absolute_uri(c.image.url) if c.image else None,
+            "image":             c.image.url if c.image else None,
         }
         for c in categories
     ]
@@ -197,7 +224,7 @@ def products(request):
             "category":          {"id": p.category.id, "name": p.category.name, "slug": p.category.slug},
             "short_description": p.short_description,
             "price_range":       p.price_range,
-            "main_image":        request.build_absolute_uri(p.main_image.url) if p.main_image else None,
+            "main_image":        p.main_image.url if p.main_image else None,
         }
         for p in featured_products
     ]
@@ -210,9 +237,9 @@ def _category_response(category, request):
     products         = Product.objects.filter(category=category, is_active=True)
     other_categories = ProductCategory.objects.filter(is_active=True).exclude(id=category.id)
     return Response({
-        "category":         ProductCategorySerializer(category).data,
-        "products":         ProductListSerializer(products, many=True).data,
-        "other_categories": ProductCategorySerializer(other_categories, many=True).data,
+        "category":         ProductCategorySerializer(category, context={'request': request}).data,
+        "products":         ProductListSerializer(products, many=True, context={'request': request}).data,
+        "other_categories": ProductCategorySerializer(other_categories, many=True, context={'request': request}).data,
     })
 
 
@@ -252,9 +279,9 @@ def category_products(request, category_slug):
     products         = Product.objects.filter(category=category, is_active=True)
     other_categories = ProductCategory.objects.filter(is_active=True).exclude(id=category.id)
     return Response({
-        "category":         ProductCategorySerializer(category).data,
+        "category":         ProductCategorySerializer(category, context={'request': request}).data,
         "products":         ProductSerializer(products, many=True, context={'request': request}).data,
-        "other_categories": ProductCategorySerializer(other_categories, many=True).data,
+        "other_categories": ProductCategorySerializer(other_categories, many=True, context={'request': request}).data,
     })
 
 
@@ -289,9 +316,9 @@ def product_detail(request, category_slug, product_slug):
         "applications":         product.applications,
         "benefits":             product.benefits,
         "video_url":            product.video_url,
-        "main_image":           request.build_absolute_uri(product.main_image.url) if product.main_image else None,
+        "main_image":           product.main_image.url if product.main_image else None,
         "gallery_images":       product.gallery_images.split(",") if product.gallery_images else [],
-        "brochure":             request.build_absolute_uri(product.brochure.url) if product.brochure else None,
+        "brochure":             product.brochure.url if product.brochure else None,
         "meta":                 {"title": product.meta_title, "description": product.meta_description},
         "is_available":         product.is_available,
         "created_at":           product.created_at,
@@ -304,7 +331,7 @@ def product_detail(request, category_slug, product_slug):
             "name":              rp.name,
             "slug":              rp.slug,
             "short_description": rp.short_description,
-            "main_image":        request.build_absolute_uri(rp.main_image.url) if rp.main_image else None,
+            "main_image":        rp.main_image.url if rp.main_image else None,
         }
         for rp in related_products
     ]
@@ -484,7 +511,7 @@ def apply_job(request, job_id):
     # Duplicate check
     if JobApplication.objects.filter(
         job_posting=job,
-        email=serializer.validated_data["email"],
+        email__iexact=serializer.validated_data["email"],
     ).exists():
         return Response(
             {"success": False, "message": "You have already applied for this position."},
@@ -492,8 +519,7 @@ def apply_job(request, job_id):
         )
 
     application = serializer.save(job_posting=job)
-    job.applications_count += 1
-    job.save()
+    JobPosting.objects.filter(pk=job.pk).update(applications_count=F('applications_count') + 1)
 
     try:
         # --- Full admin email (matches Django HTML view) ---
@@ -577,7 +603,7 @@ def apply_job(request, job_id):
             f"If you have any questions about your application or the position, feel free to reply to this email.\n\n"
             f"Best regards,\nSegriTech HR Team\n"
             f"Email: {settings.ADMIN_EMAIL}\n"
-            f"Website: https://segritech.co.in\n\n"
+            f"Website: https://segritech.com\n\n"
             f"---\nThis is an automated confirmation. Please do not reply directly to this email."
         )
         send_mail(
@@ -635,13 +661,13 @@ def newsletter_signup(request):
             status=status.HTTP_400_BAD_REQUEST,
         )
 
-    if NewsletterSubscriber.objects.filter(email=email).exists():
+    if NewsletterSubscriber.objects.filter(email__iexact=email).exists():
         return Response(
             {"success": False, "message": "You are already subscribed to our newsletter!"},
             status=status.HTTP_400_BAD_REQUEST,
         )
 
-    NewsletterSubscriber.objects.create(email=email)
+    NewsletterSubscriber.objects.create(email=email.lower())
     return Response(
         {"success": True, "message": "Thank you for subscribing to our newsletter!"},
         status=status.HTTP_201_CREATED,
@@ -673,8 +699,8 @@ def blog_list(request):
                 "excerpt":             blog.excerpt,
                 "author_name":         blog.author_name,
                 "author_title":        blog.author_title,
-                "author_image":        request.build_absolute_uri(blog.author_image.url) if blog.author_image else None,
-                "featured_image":      request.build_absolute_uri(blog.featured_image.url) if blog.featured_image else None,
+                "author_image":        blog.author_image.url if blog.author_image else None,
+                "featured_image":      blog.featured_image.url if blog.featured_image else None,
                 "category":            blog.get_category_display(),
                 "published_at":        blog.published_at,
                 "estimated_read_time": blog.estimated_read_time,
@@ -690,8 +716,8 @@ def blog_list(request):
 @api_view(["GET"])
 def blog_detail(request, slug):
     blog_post = get_object_or_404(BlogPost, slug=slug, is_published=True)
-    blog_post.views_count += 1
-    blog_post.save(update_fields=["views_count"])
+    BlogPost.objects.filter(pk=blog_post.pk).update(views_count=F('views_count') + 1)
+    blog_post.refresh_from_db(fields=["views_count"])
 
     related_posts = (
         BlogPost.objects
@@ -710,8 +736,8 @@ def blog_detail(request, slug):
             "content":             blog_post.content,
             "author_name":         blog_post.author_name,
             "author_title":        blog_post.author_title,
-            "author_image":        request.build_absolute_uri(blog_post.author_image.url) if blog_post.author_image else None,
-            "featured_image":      request.build_absolute_uri(blog_post.featured_image.url) if blog_post.featured_image else None,
+            "author_image":        blog_post.author_image.url if blog_post.author_image else None,
+            "featured_image":      blog_post.featured_image.url if blog_post.featured_image else None,
             "category":            blog_post.get_category_display(),
             "tags":                blog_post.tags,
             "published_at":        blog_post.published_at,
@@ -728,7 +754,7 @@ def blog_detail(request, slug):
                 "slug":           post.slug,
                 "excerpt":        post.excerpt,
                 "category":       post.get_category_display(),
-                "featured_image": request.build_absolute_uri(post.featured_image.url) if post.featured_image else None,
+                "featured_image": post.featured_image.url if post.featured_image else None,
                 "published_at":   post.published_at,
             }
             for post in related_posts
@@ -823,7 +849,9 @@ def detect_fruit_type(image_path: str) -> tuple:
     try:
         result     = _qwen_post(payload)
         detection  = _extract_json(result["choices"][0]["message"]["content"])
-        fruit_type = detection.get("fruit_type", "unknown").lower()
+        fruit_type = str(detection.get("fruit_type", "unknown")).strip().lower()
+        if fruit_type not in _ALLOWED_CROPS:
+            fruit_type = "unknown"
         confidence = detection.get("confidence", "low")
         logger.info(f"Detected fruit: {fruit_type} (confidence: {confidence})")
         return fruit_type, confidence
@@ -884,8 +912,26 @@ def analyze_fruit_with_qwen(image_path: str, crop_type: str) -> dict:
     return _extract_json(result["choices"][0]["message"]["content"])
 
 
+_ALLOWED_CROPS = {
+    "apple", "pomegranate", "orange", "onion", "capsicum", "potato", "tomato",
+    "lemon", "mango", "banana", "grape", "guava", "strawberry",
+}
+_MAX_IMAGE_BYTES = 8 * 1024 * 1024
+
+
+def _validate_upload(uploaded_file):
+    """Return an error string if the upload is not an acceptable image, else None."""
+    if uploaded_file.size > _MAX_IMAGE_BYTES:
+        return "Image too large (max 8MB)."
+    ext = os.path.splitext(uploaded_file.name)[1].lower()
+    if ext not in (".jpg", ".jpeg", ".png", ".webp"):
+        return "Only JPG, PNG or WEBP images are allowed."
+    return None
+
+
 def _save_original_and_analyse(file_path: str, crop_type: str) -> dict:
     """Copy image to original_images/, run Qwen analysis, return response dict."""
+    crop_type = re.sub(r"[^a-z]", "", (crop_type or "").lower())
     original_images_dir = os.path.join(settings.MEDIA_ROOT, "original_images")
     os.makedirs(original_images_dir, exist_ok=True)
     original_filename = f"original_{crop_type}_{uuid.uuid4().hex[:8]}.jpg"
@@ -964,6 +1010,16 @@ def analyze_fruit_auto(request):
         return Response(
             {"success": False, "error": "No image provided."},
             status=status.HTTP_400_BAD_REQUEST,
+        )
+
+    upload_err = _validate_upload(uploaded_file)
+    if upload_err:
+        return Response({"success": False, "error": upload_err}, status=status.HTTP_400_BAD_REQUEST)
+
+    if not _otp_cooldown_ok(f"ip_{request.META.get('REMOTE_ADDR', '')}", seconds=3):
+        return Response(
+            {"success": False, "error": "Too many requests. Please wait a few seconds."},
+            status=status.HTTP_429_TOO_MANY_REQUESTS,
         )
 
     fs        = FileSystemStorage(location=os.path.join(settings.MEDIA_ROOT, "temp"))
@@ -1231,6 +1287,22 @@ def get_current_version(request):
 # OTP / AUTH
 # =============================================================================
 
+def _otp_cooldown_ok(key_part, seconds=30):
+    """Allow one action per key every `seconds` (cache-based)."""
+    from django.core.cache import cache
+    return cache.add(f"cd_{key_part}", 1, seconds)
+
+
+def _otp_fail(otp_obj, max_attempts=5):
+    """Count wrong guesses; burn the OTP after max_attempts."""
+    from django.core.cache import cache
+    key = f"otp_fail_{otp_obj.pk}"
+    n = (cache.get(key) or 0) + 1
+    cache.set(key, n, 600)
+    if n >= max_attempts:
+        otp_obj.delete()
+
+
 @api_view(["POST"])
 def send_otp(request):
     mobile_number = request.data.get("mobile_number", "").strip()
@@ -1240,7 +1312,12 @@ def send_otp(request):
             status=status.HTTP_400_BAD_REQUEST,
         )
 
-    otp_code   = str(random.randint(100000, 999999))
+    if not _otp_cooldown_ok(mobile_number):
+        return Response(
+            {"success": False, "message": "Please wait a moment before requesting another OTP."},
+            status=status.HTTP_429_TOO_MANY_REQUESTS,
+        )
+    otp_code   = f"{secrets.randbelow(900000) + 100000}"
     session_id = secrets.token_urlsafe(32)
     expires_at = timezone.now() + timedelta(minutes=10)
 
@@ -1296,7 +1373,8 @@ def verify_otp(request):
             status=status.HTTP_400_BAD_REQUEST,
         )
 
-    if otp_obj.otp_code != otp_code:
+    if not secrets.compare_digest(otp_obj.otp_code, otp_code):
+        _otp_fail(otp_obj)
         return Response(
             {"success": False, "message": "Invalid OTP code."},
             status=status.HTTP_400_BAD_REQUEST,
@@ -1305,19 +1383,21 @@ def verify_otp(request):
     otp_obj.is_verified = True
     otp_obj.save()
 
-    _, created = UserProfile.objects.get_or_create(
+    profile, created = UserProfile.objects.get_or_create(
         mobile_number=mobile_number,
         defaults={"is_verified": True},
     )
     if not created:
         UserProfile.objects.filter(mobile_number=mobile_number).update(is_verified=True)
+    # "existing user" only if they actually completed signup before
+    existing = (not created) and bool(profile.email)
 
     return Response({
         "success":       True,
         "message":       "OTP verified successfully.",
         "session_id":    session_id,
         "mobile_number": mobile_number,
-        "user_exists":   not created,
+        "user_exists":   existing,
     })
 
 
@@ -1330,8 +1410,18 @@ def resend_otp(request):
             status=status.HTTP_400_BAD_REQUEST,
         )
 
+    if not (mobile_number.isdigit() and len(mobile_number) == 10):
+        return Response(
+            {"success": False, "message": "Please enter a valid 10-digit mobile number."},
+            status=status.HTTP_400_BAD_REQUEST,
+        )
+    if not _otp_cooldown_ok(mobile_number):
+        return Response(
+            {"success": False, "message": "Please wait a moment before requesting another OTP."},
+            status=status.HTTP_429_TOO_MANY_REQUESTS,
+        )
     OTPVerification.objects.filter(mobile_number=mobile_number).delete()
-    otp_code       = str(random.randint(100000, 999999))
+    otp_code       = f"{secrets.randbelow(900000) + 100000}"
     new_session_id = secrets.token_urlsafe(32)
     expires_at     = timezone.now() + timedelta(minutes=10)
 

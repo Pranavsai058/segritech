@@ -18,7 +18,7 @@ BASE_DIR = Path(__file__).resolve().parent.parent
 # --------------------------------------------------
 SECRET_KEY = config('SECRET_KEY')
 
-DEBUG = config('DEBUG', default=True, cast=bool)
+DEBUG = config('DEBUG', default=False, cast=bool)
 
 ALLOWED_HOSTS = config(
     'ALLOWED_HOSTS',
@@ -64,6 +64,7 @@ MIDDLEWARE = [
     'django.contrib.auth.middleware.AuthenticationMiddleware',
     'django.contrib.messages.middleware.MessageMiddleware',
     'django.middleware.clickjacking.XFrameOptionsMiddleware',
+    'first.middleware.NoStaleApiCacheMiddleware',
     'analytics.middleware.BlockedIPMiddleware',
     'analytics.middleware.CrashMiddleware',
 ]
@@ -95,7 +96,11 @@ REST_FRAMEWORK = {
 # --------------------------------------------------
 # CORS (React support)
 # --------------------------------------------------
-CORS_ALLOW_ALL_ORIGINS = True
+CORS_ALLOWED_ORIGINS = config(
+    'CORS_ALLOWED_ORIGINS',
+    default='https://segritech.com,https://www.segritech.com,http://localhost:5173,http://127.0.0.1:5173',
+    cast=Csv(),
+)
 CORS_ALLOW_CREDENTIALS = True
 CORS_ALLOW_METHODS = [
     'DELETE',
@@ -144,13 +149,13 @@ TEMPLATES = [
         },
     },
 ]
-QWEN_API_KEY = config('QWEN_API_KEY')
-QWEN_BASE_URL = config('QWEN_BASE_URL')
+QWEN_API_KEY = config('QWEN_API_KEY', default='')
+QWEN_BASE_URL = config('QWEN_BASE_URL', default='https://dashscope-intl.aliyuncs.com/compatible-mode/v1')
 
 # --------------------------------------------------
 # ANALYTICS DASHBOARD
 # --------------------------------------------------
-ANALYTICS_TOKEN = config('ANALYTICS_TOKEN', default='segritech_analytics_2024')
+ANALYTICS_TOKEN = config('ANALYTICS_TOKEN', default='')
 # --------------------------------------------------
 # DATABASE (PostgreSQL)
 # --------------------------------------------------
@@ -159,7 +164,7 @@ DATABASES = {
         'ENGINE': 'django.db.backends.postgresql',
         'NAME': config('DB_NAME', default='segritech'),
         'USER': config('DB_USER', default='segritech_user'),
-        'PASSWORD': config('DB_PASSWORD', default='segritech123'),
+        'PASSWORD': config('DB_PASSWORD', default=''),
         'HOST': config('DB_HOST', default='localhost'),
         'PORT': config('DB_PORT', default='5432'),
     }
@@ -187,7 +192,7 @@ USE_TZ = True
 # STATIC & MEDIA FILES
 # --------------------------------------------------
 STATIC_URL = '/static/'
-STATIC_ROOT = BASE_DIR / 'staticfiles'
+STATIC_ROOT = Path(config('STATIC_ROOT', default=str(BASE_DIR / 'staticfiles')))
 
 import mimetypes
 mimetypes.add_type("model/gltf-binary", ".glb", True)
@@ -197,13 +202,16 @@ mimetypes.add_type("image/png", ".png", True)
 mimetypes.add_type("image/jpeg", ".jpg", True)
 mimetypes.add_type("image/jpeg", ".jpeg", True)
 
-STATICFILES_DIRS = [
-    BASE_DIR / 'static',
-    BASE_DIR / 'assets',
-]
+# WhiteNoise serves files straight from static/ and assets/ (no collectstatic needed
+# for the site's own images/videos/3D models). Needed because DEBUG=False in .env
+# means runserver no longer serves /static/ by itself.
+WHITENOISE_USE_FINDERS = True
+WHITENOISE_AUTOREFRESH = DEBUG
+
+STATICFILES_DIRS = [d for d in (BASE_DIR / 'static', BASE_DIR / 'assets') if d.exists()]
 
 MEDIA_URL = '/media/'
-MEDIA_ROOT = BASE_DIR / 'media'
+MEDIA_ROOT = Path(config('MEDIA_ROOT', default=str(BASE_DIR / 'media')))
 
 # --------------------------------------------------
 # DEFAULT PK
@@ -221,11 +229,11 @@ EMAIL_USE_SSL = False
 
 EMAIL_HOST_USER = config(
     'EMAIL_HOST_USER',
-    default='tikklyagrosolutions@gmail.com'
+    default=''
 )
 EMAIL_HOST_PASSWORD = config(
     'EMAIL_HOST_PASSWORD',
-    default='dblp oddi zwjo xpox'
+    default=''
 )
 
 DEFAULT_FROM_EMAIL = config(
@@ -234,7 +242,7 @@ DEFAULT_FROM_EMAIL = config(
 )
 ADMIN_EMAIL = config(
     'ADMIN_EMAIL',
-    default='tikklyagrosolutions@gmail.com'
+    default=EMAIL_HOST_USER
 )
 
 EMAIL_TIMEOUT = 60
@@ -249,14 +257,20 @@ ssl_context.verify_mode = ssl.CERT_NONE
 # --------------------------------------------------
 # SECURITY (safe for dev + prod ready)
 # --------------------------------------------------
-CSRF_TRUSTED_ORIGINS = [
-    'https://segritech.com',
-    'https://www.segritech.com',
-]
+# Trusted origins are built from ALLOWED_HOSTS (http + https) so admin login /
+# POSTs work on the domain AND on a bare server IP. Extra ones via env.
+CSRF_TRUSTED_ORIGINS = []
+for _h in ALLOWED_HOSTS:
+    if _h and _h not in ('*',) and not _h.startswith('.'):
+        CSRF_TRUSTED_ORIGINS += [f'https://{_h}', f'http://{_h}']
+CSRF_TRUSTED_ORIGINS += config('CSRF_TRUSTED_ORIGINS', default='', cast=Csv())
 
 SECURE_PROXY_SSL_HEADER = ('HTTP_X_FORWARDED_PROTO', 'https')
+USE_X_FORWARDED_HOST = False
 
-# Secure cookies are only sent over HTTPS. Set these to False in .env if the
-# site/admin is opened over plain http, otherwise admin login fails.
-CSRF_COOKIE_SECURE = config('CSRF_COOKIE_SECURE', default=not DEBUG, cast=bool)
-SESSION_COOKIE_SECURE = config('SESSION_COOKIE_SECURE', default=not DEBUG, cast=bool)
+# Secure cookies only work over HTTPS. Keep False until SSL is installed,
+# then set both to True in .env.
+CSRF_COOKIE_SECURE = config('CSRF_COOKIE_SECURE', default=False, cast=bool)
+SESSION_COOKIE_SECURE = config('SESSION_COOKIE_SECURE', default=False, cast=bool)
+CSRF_COOKIE_SAMESITE = 'Lax'
+SESSION_COOKIE_SAMESITE = 'Lax'
